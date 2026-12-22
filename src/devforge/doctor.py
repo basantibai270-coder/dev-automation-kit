@@ -12,8 +12,15 @@ DEFAULT_TOOLS = ("git", "node", "npm", "python", "gh", "code")
 
 def _default_run(args: list[str]) -> tuple[int, str]:
     try:
-        proc = subprocess.run(args, capture_output=True, text=True, timeout=5)
-        return proc.returncode, proc.stdout
+        proc = subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+        )
+        return proc.returncode, proc.stdout or ""
     except (OSError, subprocess.SubprocessError):
         return 1, ""
 
@@ -26,7 +33,15 @@ def run_doctor(
     """Inspect installed dev tools, global Git author config, and *.pub SSH keys."""
     probe_which = which_fn or shutil.which
     probe_run = run_fn or _default_run
-    target_ssh = Path(ssh_dir) if ssh_dir is not None else Path.home() / ".ssh"
+
+    target_ssh: Path | None
+    if ssh_dir is not None:
+        target_ssh = Path(ssh_dir)
+    else:
+        try:
+            target_ssh = Path.home() / ".ssh"
+        except RuntimeError:
+            target_ssh = None
 
     tools = []
     for name in DEFAULT_TOOLS:
@@ -39,10 +54,13 @@ def run_doctor(
     user_email = out_email.strip() if rc_email == 0 and out_email.strip() else None
 
     pub_keys: list[str] = []
-    if target_ssh.is_dir():
-        pub_keys = sorted(
-            p.name for p in target_ssh.iterdir() if p.is_file() and p.name.endswith(".pub")
-        )
+    if target_ssh is not None and target_ssh.is_dir():
+        try:
+            pub_keys = sorted(
+                p.name for p in target_ssh.iterdir() if p.is_file() and p.name.endswith(".pub")
+            )
+        except OSError:
+            pub_keys = []
 
     warnings: list[str] = []
     if not any(t["name"] == "git" and t["installed"] for t in tools):

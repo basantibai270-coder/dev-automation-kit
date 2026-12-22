@@ -1,3 +1,5 @@
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -29,24 +31,48 @@ class ScaffoldAndCleanerTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 scaffold_project("demo-api", destination=base, template="python")
 
+            # force=True overwrites cleanly; web template scaffolds static starter
+            forced = scaffold_project("demo-api", destination=base, template="python", force=True)
+            self.assertEqual(forced["name"], "demo-api")
+            web = scaffold_project("demo-web", destination=base, template="web")
+            self.assertTrue((Path(web["path"]) / "index.html").is_file())
+
             with self.assertRaises(ValueError):
                 scaffold_project("demo-api", destination=base, template="rust")
 
     def test_clean_artifacts_defaults_to_dry_run_refuses_roots_and_deletes_only_with_apply(self):
-        with self.assertRaises(ValueError):
-            scan_artifacts(Path("/"))
-        with self.assertRaises(ValueError):
-            scan_artifacts(Path.home())
+        for unsafe in ("", "   ", "/", str(Path.home())):
+            with self.assertRaises(ValueError):
+                clean_artifacts(unsafe, apply=True)
+        if os.name == "nt":
+            for win_unsafe in ("C:\\", "C:\\Windows", "C:\\Users"):
+                if Path(win_unsafe).exists():
+                    with self.assertRaises(ValueError):
+                        clean_artifacts(win_unsafe, apply=True)
 
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp) / "workspace"
             proj = workspace / "sample-proj"
             cache_dir = proj / "__pycache__"
             src_dir = proj / "src"
+            real_data = workspace / "real-data"
             cache_dir.mkdir(parents=True)
             src_dir.mkdir(parents=True)
+            real_data.mkdir(parents=True)
             (cache_dir / "mod.pyc").write_bytes(b"12345")
             (src_dir / "keep.py").write_text("print('ok')\n", encoding="utf-8")
+            (real_data / "important.txt").write_text("keep-me", encoding="utf-8")
+
+            # Junction/symlinked artifact dir must NEVER be traversed or deleted
+            link_path = proj / "node_modules"
+            if os.name == "nt":
+                subprocess.run(
+                    ["cmd", "/c", "mklink", "/J", str(link_path), str(real_data)],
+                    check=True,
+                    capture_output=True,
+                )
+            else:
+                link_path.symlink_to(real_data, target_is_directory=True)
 
             dry = clean_artifacts(workspace, apply=False)
             self.assertEqual(dry["applied"], False)
@@ -58,6 +84,7 @@ class ScaffoldAndCleanerTests(unittest.TestCase):
             self.assertEqual(applied["applied"], True)
             self.assertEqual(applied["deleted_count"], 1)
             self.assertFalse(cache_dir.exists())
+            self.assertTrue((real_data / "important.txt").exists())
             self.assertTrue((src_dir / "keep.py").exists())
 
 

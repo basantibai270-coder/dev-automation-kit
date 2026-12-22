@@ -13,9 +13,11 @@ def _git_output(repo: Path, args: list[str]) -> tuple[int, str]:
             cwd=repo,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=5,
         )
-        return proc.returncode, proc.stdout.strip()
+        return proc.returncode, (proc.stdout or "").strip()
     except (OSError, subprocess.SubprocessError):
         return 1, ""
 
@@ -45,7 +47,7 @@ def _summarize_repo(repo: Path) -> dict:
 def collect_git_summaries(root_path: Path | str) -> list[dict]:
     """Collect read-only summaries for a git repo or subdirectories inside a workspace."""
     root = Path(root_path).resolve()
-    if not root.exists():
+    if not root.exists() or not root.is_dir():
         return []
 
     if (root / ".git").exists():

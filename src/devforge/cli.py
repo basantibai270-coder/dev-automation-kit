@@ -59,6 +59,10 @@ def main(argv: list[str] | None = None) -> int:
                 for tool in result["tools"]:
                     mark = "OK" if tool["installed"] else "MISSING"
                     print(f"[{mark}] {tool['name']}: {tool['path'] or '-'}")
+                cfg = result["git_config"]
+                print(f"Git user: {cfg.get('user_name') or 'unset'} <{cfg.get('user_email') or 'unset'}>")
+                keys = ", ".join(result["ssh_public_keys"]) or "none"
+                print(f"SSH public keys: {keys}")
                 for warn in result["warnings"]:
                     print(f"WARN: {warn}")
             return 0
@@ -75,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 mode = "APPLIED" if result["applied"] else "DRY-RUN"
                 print(f"[{mode}] {len(result['targets'])} artifact dirs, {result['total_bytes']} bytes, {result['deleted_count']} deleted")
+                for target in result["targets"]:
+                    print(f"  - {target['path']} ({target['size_bytes']} bytes)")
             return 0
 
         if args.command == "git-summary":
@@ -82,6 +88,8 @@ def main(argv: list[str] | None = None) -> int:
             if args.json:
                 print(json.dumps(summaries, indent=2))
             else:
+                if not summaries:
+                    print("No Git repositories found.")
                 for repo in summaries:
                     print(f"{repo['name']} ({repo['branch']}, dirty={repo['dirty_count']}): {repo['last_commit']}")
             return 0
@@ -96,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Generated report: {out_path}")
             return 0
 
-    except (ValueError, FileExistsError, OSError) as exc:
+    except (ValueError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 

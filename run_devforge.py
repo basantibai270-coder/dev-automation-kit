@@ -1,4 +1,4 @@
-"""Zero-install root runner for DevForge (`python devforge.py ...`)."""
+"""Zero-install root runner for DevForge (`python run_devforge.py ...`)."""
 
 import sys
 from pathlib import Path

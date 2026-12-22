@@ -10,19 +10,19 @@ Run directly with Python 3.10+ (zero `pip install` needed):
 
 ```bash
 # Check installed tools, Git author config, and *.pub SSH keys
-python devforge.py doctor
+python run_devforge.py doctor
 
 # Scaffold a new project (python | node | web)
-python devforge.py scaffold my-app --template python --dest ./projects
+python run_devforge.py scaffold my-app --template python --dest ./projects
 
 # Scan build/cache directories in safe dry-run mode (pass --apply to delete)
-python devforge.py clean-scan ./projects
+python run_devforge.py clean-scan ./projects
 
 # Summarize local Git repositories read-only
-python devforge.py git-summary ./projects
+python run_devforge.py git-summary ./projects
 
 # Generate an HTML workstation dashboard report
-python devforge.py report ./projects --out workstation-report.html
+python run_devforge.py report ./projects --out workstation-report.html
 ```
 
 ## Run Tests
